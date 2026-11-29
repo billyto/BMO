@@ -136,6 +136,10 @@ enum AnkiExporter {
 @MainActor
 final class AnkiExportModel: ObservableObject {
     @Published private(set) var isExporting = false
+    /// Whether a `Sig-Danki.json` already exists where the next Danki export
+    /// would go. Lets "Export all for Danki" stay on with an empty list, to
+    /// write the empty snapshot that removes the cards from Danki.
+    @Published private(set) var hasDankiFile = false
     @Published private(set) var errorMessage: String?
     /// Set after an export in which some cards couldn't get their Danish
     /// word types because Wiktionary didn't answer. Informational: the
@@ -154,6 +158,12 @@ final class AnkiExportModel: ObservableObject {
     ) {
         self.phoneticsService = phoneticsService
         self.danishWordClassService = danishWordClassService
+    }
+
+    /// Checks the disk for `hasDankiFile`. Called when the Anki list opens,
+    /// not on every redraw.
+    func refreshDankiFileState() {
+        hasDankiFile = DankiExporter.previousExportExists()
     }
 
     func exportPending() async {
@@ -199,11 +209,14 @@ final class AnkiExportModel: ObservableObject {
     /// file (see `DankiExporter`), overwriting the previous one, and reveals
     /// it in Finder. Fills in missing IPA and word classes the same way as
     /// the Anki export. Leaves `exportedAt` alone: that tracks Anki only.
+    ///
+    /// With no cards it still runs when an earlier file exists, writing an
+    /// empty snapshot so Danki learns the last cards were removed.
     func exportForDanki() async {
         guard !isExporting else { return }
         let settings = AppSettings.shared
         var cards = settings.ankiCards.cards
-        guard !cards.isEmpty else { return }
+        guard !cards.isEmpty || DankiExporter.previousExportExists() else { return }
 
         isExporting = true
         errorMessage = nil
@@ -224,6 +237,7 @@ final class AnkiExportModel: ObservableObject {
             )
             let url = try DankiExporter.exportDirectory().appendingPathComponent(DankiExporter.fileName)
             try DankiExporter.encode(file).write(to: url, options: .atomic)
+            hasDankiFile = true
             notice = Self.unavailableNotice(count: unavailable, retry: "export for Danki again")
             NSWorkspace.shared.activateFileViewerSelecting([url])
         } catch {

@@ -203,4 +203,30 @@ final class DankiExporterTests: XCTestCase {
         XCTAssertEqual(directory.lastPathComponent, "Downloads")
         XCTAssertFalse(FileManager.default.fileExists(atPath: iCloudDrive.appendingPathComponent("Danki").path))
     }
+
+    // MARK: - Previous export
+
+    func testPreviousExportExistsOnlyWithTheFile() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let iCloudDrive = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+        try FileManager.default.createDirectory(at: iCloudDrive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+
+        XCTAssertFalse(DankiExporter.previousExportExists(home: home, iCloudSignedIn: true))
+        // Checking doesn't create the Danki folder.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: iCloudDrive.appendingPathComponent("Danki").path))
+
+        let folder = try DankiExporter.exportDirectory(home: home, iCloudSignedIn: true)
+        try Data("{}".utf8).write(to: folder.appendingPathComponent(DankiExporter.fileName))
+
+        XCTAssertTrue(DankiExporter.previousExportExists(home: home, iCloudSignedIn: true))
+    }
+
+    func testEmptySnapshotKeepsTheDeck() throws {
+        let file = DankiExporter.makeFile(cards: [], deck: "Dansk::fraSig", appVersion: nil, exportedAt: exportedAt)
+        let root = try json(file)
+
+        XCTAssertEqual((root["cards"] as? [Any])?.count, 0)
+        XCTAssertEqual((root["decks"] as? [Any])?.count, 1)
+    }
 }

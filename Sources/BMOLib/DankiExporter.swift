@@ -100,7 +100,9 @@ enum DankiExporter {
 
     /// Sig has one deck (named in Settings → Anki) and stores no id for it, so
     /// the id is derived from the name: the same name always gives the same
-    /// id. Renaming the deck gives Danki a new deck.
+    /// id. Renaming the deck gives Danki a new deck. Cards keep their
+    /// `updatedAt` when that happens: the contract has Danki apply `deckId`
+    /// from every file regardless of `updatedAt`.
     static func deckID(for name: String) -> UUID {
         nameBasedUUID(namespace: deckNamespace, name: name)
     }
@@ -133,16 +135,41 @@ enum DankiExporter {
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         iCloudSignedIn: Bool = FileManager.default.ubiquityIdentityToken != nil
     ) throws -> URL {
-        let iCloudDrive = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
-        var isDirectory: ObjCBool = false
-        if iCloudSignedIn,
-           FileManager.default.fileExists(atPath: iCloudDrive.path, isDirectory: &isDirectory),
-           isDirectory.boolValue {
-            let folder = iCloudDrive.appendingPathComponent("Danki", isDirectory: true)
+        if let folder = iCloudFolder(home: home, iCloudSignedIn: iCloudSignedIn) {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             return folder
         }
-        return try FileManager.default.url(for: .downloadsDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        return try downloads(create: true)
+    }
+
+    /// Whether the place an export would go already has a `Sig-Danki.json`.
+    /// That's what makes an export with no cards worth writing: it replaces
+    /// the old file, so Danki learns every card was removed. Creates nothing.
+    static func previousExportExists(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        iCloudSignedIn: Bool = FileManager.default.ubiquityIdentityToken != nil
+    ) -> Bool {
+        guard let folder = iCloudFolder(home: home, iCloudSignedIn: iCloudSignedIn)
+                ?? (try? downloads(create: false)) else {
+            return false
+        }
+        return FileManager.default.fileExists(atPath: folder.appendingPathComponent(fileName).path)
+    }
+
+    /// iCloud Drive's Danki folder (which may not exist yet), or nil without iCloud Drive.
+    private static func iCloudFolder(home: URL, iCloudSignedIn: Bool) -> URL? {
+        guard iCloudSignedIn else { return nil }
+        let iCloudDrive = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: iCloudDrive.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            return nil
+        }
+        return iCloudDrive.appendingPathComponent("Danki", isDirectory: true)
+    }
+
+    private static func downloads(create: Bool) throws -> URL {
+        try FileManager.default.url(for: .downloadsDirectory, in: .userDomainMask, appropriateFor: nil, create: create)
     }
 }
 
