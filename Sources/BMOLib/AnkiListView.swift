@@ -80,10 +80,19 @@ struct AnkiListView: View {
                 .foregroundColor(SigTheme.textMuted)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, 5)
+
+            DankiExportButton(
+                count: settings.ankiCards.cards.count,
+                hasPreviousFile: exporter.hasDankiFile,
+                isExporting: exporter.isExporting,
+                action: { Task { await exporter.exportForDanki() } }
+            )
+            .padding(.top, 6)
         }
         .padding(SigSpacing.panelPadding)
         .frame(width: SigSpacing.popoverWidth, height: 400)
         .background(SigTheme.surface)
+        .onAppear { exporter.refreshDankiFileState() }
     }
 }
 
@@ -189,6 +198,41 @@ private struct ExportButton: View {
         .buttonStyle(.plain)
         .disabled(disabled)
         .onHover { isHovered = $0 }
+    }
+}
+
+/// Secondary action: every card in the list, not just the new ones, goes to
+/// the Danki file (see `DankiExporter`).
+private struct DankiExportButton: View {
+    let count: Int
+    /// With no cards, exporting only makes sense to replace an earlier file.
+    let hasPreviousFile: Bool
+    let isExporting: Bool
+    let action: () -> Void
+    @State private var isHovered = false
+
+    private var clearsDanki: Bool { count == 0 }
+    private var disabled: Bool { isExporting || (clearsDanki && !hasPreviousFile) }
+
+    private var helpText: String {
+        clearsDanki
+            ? "Replace \(DankiExporter.fileName) with an empty list, so Danki removes the cards it got from Sig (their review history stays on the phone)"
+            : "Write all \(count) cards to \(DankiExporter.fileName) in iCloud Drive › Danki (or Downloads without iCloud Drive) for the Danki iPhone app"
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Label(clearsDanki ? "Clear Sig's cards from Danki" : "Export all for Danki", systemImage: "iphone")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(disabled ? SigTheme.buttonDisabledText
+                                 : (isHovered ? SigTheme.textPrimary : SigTheme.textMuted))
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .onHover { isHovered = $0 }
+        .help(helpText)
     }
 }
 
