@@ -91,6 +91,7 @@ final class AnkiCardTests: XCTestCase {
         XCTAssertNil(decoded.first?.danishWordClasses)
         XCTAssertNil(decoded.first?.updatedAt)
         XCTAssertNil(decoded.first?.danishInflection)
+        XCTAssertNil(decoded.first?.danishExample)
     }
 
     func testInflectionRoundTrips() throws {

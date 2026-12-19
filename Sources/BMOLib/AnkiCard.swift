@@ -24,11 +24,16 @@ struct AnkiCard: Codable, Identifiable, Equatable {
     /// card's word classes at that time; nil when the table has nothing for
     /// the word. Optional, so older cards still decode.
     var danishInflection: DanishInflection?
+    /// A Danish example sentence with its English translation, for Danki,
+    /// from the bundled Tatoeba table (`DanishExamples`). Picked once at
+    /// Danki export time and then kept: never replaced. Optional, so older
+    /// cards still decode.
+    var danishExample: CardExample?
     /// The language the user translated from. Context only — doesn't affect
     /// the card layout.
     let sourceLang: Language
     let createdAt: Date
-    /// Last time IPA, word classes or inflection were filled in after the card was made.
+    /// Last time IPA, word classes, inflection or an example were filled in after the card was made.
     /// Nil when it hasn't changed since `createdAt`. Optional, so cards saved
     /// before this field existed still decode. Danki uses it (via
     /// `lastModified`) to tell an updated card from one it already has.
@@ -50,6 +55,7 @@ struct AnkiCard: Codable, Identifiable, Equatable {
         ipa: String? = nil,
         danishWordClasses: [WordClass]? = nil,
         danishInflection: DanishInflection? = nil,
+        danishExample: CardExample? = nil,
         sourceLang: Language,
         createdAt: Date = Date(),
         updatedAt: Date? = nil,
@@ -61,6 +67,7 @@ struct AnkiCard: Codable, Identifiable, Equatable {
         self.ipa = ipa
         self.danishWordClasses = danishWordClasses?.isEmpty == true ? nil : danishWordClasses
         self.danishInflection = danishInflection?.isEmpty == true ? nil : danishInflection
+        self.danishExample = danishExample
         self.sourceLang = sourceLang
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -198,6 +205,15 @@ struct AnkiCardList: Equatable {
         let new = inflection?.isEmpty == true ? nil : inflection
         guard new != cards[index].danishInflection else { return }
         cards[index].danishInflection = new
+        cards[index].updatedAt = date
+    }
+
+    /// Saves an example picked at export time, only on a card that has none:
+    /// an example already on the card is never replaced (so a future edit in
+    /// Sig would stick). Bumps `updatedAt`, so Danki picks it up.
+    mutating func setDanishExample(_ example: CardExample, forCardID id: UUID, at date: Date = Date()) {
+        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].danishExample == nil else { return }
+        cards[index].danishExample = example
         cards[index].updatedAt = date
     }
 }

@@ -260,6 +260,7 @@ A JSON snapshot of the bookmarked cards for the Danki iPhone app (repo `~/Develo
 - `wordClasses` comes from `AnkiExporter.wordClasses(for:)`, the same rule as the Anki tags (saved Danish classes, else the English tagger's class)
 - `updatedAt` = `AnkiCard.lastModified`: `AnkiCard.updatedAt` (optional, so older cards still decode) is bumped by `AnkiCardList.setIPA`/`setDanishWordClasses` when export fills in a detail, else `createdAt`. `exportForDanki()` re-reads the saved list after filling in, so the file gets those timestamps (and drops cards removed meanwhile)
 - `gender` and `forms` come from `AnkiCard.danishInflection` (optional, nil until found). See **Danish Gender and Forms** below
+- `example` comes from `AnkiCard.danishExample` (optional). See **Danish Example Sentences** below
 - `deleted` is always false: removed cards aren't kept as tombstones. The contract (`docs/card-format.md` → "Snapshots, updates and deletes") says a file is a full snapshot, so Danki treats a card missing from it as deleted. Deck membership (`deckId`) always follows the file; `updatedAt` only decides card content, so a deck rename (new `deckId`, same `updatedAt`) still moves the cards
 - Empty snapshot: with no cards, `exportForDanki()` still runs when `DankiExporter.previousExportExists()` finds an earlier `Sig-Danki.json` where the export would go, so removing the last card reaches Danki. `AnkiExportModel.hasDankiFile` (refreshed on the list's `onAppear` and after each Danki export, not per redraw) keeps the button on, labelled "Clear Sig's cards from Danki"
 - `exportDirectory()`: `~/Library/Mobile Documents/com~apple~CloudDocs/Danki` when iCloud Drive is signed in (`FileManager.ubiquityIdentityToken`, no entitlement needed) *and* that folder exists (Sig isn't sandboxed), else Downloads. The folder alone isn't enough: it outlives signing out, and a file there would never sync
@@ -281,6 +282,19 @@ Noun gender (`en`/`et`) and inflected forms on Danki cards, so "hund" is learnt 
 - `DanishForms.bundled` decodes the table on first use
 
 **Flow** — `exportForDanki()`, after `fillMissingDetails` (so word classes are in), runs `AnkiExportModel.danishInflections(for:)` in a detached task (the first call decodes the table) over every card, then applies the results with `AnkiCardList.setDanishInflection` to a copy of the list and saves it once (each `ankiCards` change re-encodes the whole list). `setDanishInflection` *replaces* the saved value and bumps `updatedAt` only when it differs: the table is the only source, so a card's forms follow its current word classes (e.g. verb forms from the English fallback are dropped once Wiktionary says noun) and a refreshed table
+
+## Danish Example Sentences (Danki)
+
+One Danish sentence with its English translation per Danki card, written to the card format's `example` (`danish`, `translation`). Issue #27. Danki export only: the Anki TSV is unchanged. Editing examples in Sig is a later issue.
+
+**Data** — `Sources/BMOLib/Resources/danish-examples.json` (~3.3 MB, ~42k pairs), built by `scripts/build-danish-examples.py` from Tatoeba's per-language exports (CC BY 2.0 FR; credited in the README and the file's `_source`; each row keeps its Tatoeba id for attribution). Danish sentences of 3–12 words with an English translation (the first linked one). Shipped in the app, offline. To refresh, re-run the script and commit the JSON
+
+**DanishExamples** (Sources/BMOLib/DanishExamples.swift) — `example(danish:english:forms:)`, with the table indexed by Danish word on first use (`DanishExamples.bundled`)
+- The sentence must use the card's Danish: a single word (or "at"/"en"/"et" + word, via `DanishWordClassService.query`), matched whole ("Fuji-bjerget" needs both parts in order, not just "bjerget"), or one of its `forms` (multi-word forms like "har løbet" by their last word); a 2–3 word phrase must appear in order. Longer phrases get nothing
+- Its English must contain a word of the card's English (stop words dropped; prefix match for 3+ letters, exact for shorter, so "go" ≠ "good"). This keeps the card's sense: tør/dry doesn't get "Tør næsen" (wipe). No sense word → nothing
+- Ranking: no frequent Tatoeba names (Tom, Mary…), then 4–8 words, then shortest, then table order (deterministic)
+
+**Flow** — in `exportForDanki()`, one detached task works out forms (`danishInflections`) and then examples (`danishExamples`, on cards carrying those forms, so a sentence can match any form) for cards without an example. After the await the list is read *again* (cards may have been bookmarked or removed meanwhile) and both results are applied by id; `AnkiCardList.setDanishExample` saves only onto a card with none (never replaces, so a future edit sticks) and bumps `updatedAt`. Saved once, together
 
 ## User Notifications
 

@@ -127,6 +127,16 @@ final class DankiExporterTests: XCTestCase {
         XCTAssertEqual(row["forms"] as? [String: String], ["definite": "hunden", "plural": "hunde"])
     }
 
+    func testExampleIsWritten() throws {
+        var source = card(danish: "hund", english: "dog")
+        source.danishExample = CardExample(danish: "Jeg kan lide hunden.", translation: "I like the dog.")
+        let file = DankiExporter.makeFile(cards: [source, card()], deck: "Dansk::fraSig", appVersion: nil, exportedAt: exportedAt)
+        let rows = try XCTUnwrap(try json(file)["cards"] as? [[String: Any]])
+
+        XCTAssertEqual(rows[0]["example"] as? [String: String], ["danish": "Jeg kan lide hunden.", "translation": "I like the dog."])
+        XCTAssertNil(rows[1]["example"])
+    }
+
     func testMissingGenderAndFormsAreOmitted() throws {
         var formsOnly = card(danish: "løbe", english: "run")
         formsOnly.danishInflection = DanishInflection(forms: ["past": "løb"])
