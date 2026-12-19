@@ -13,6 +13,8 @@ final class DanishExamplesTests: XCTestCase {
         ("Det er en god idé.", "That's a good idea."),
         ("Vi ses i morgen.", "See you tomorrow."),
         ("Han har løbet hele vejen.", "He has run the whole way."),
+        ("Hvor højt er bjerget?", "How high is the mountain?"),
+        ("Vi så Fuji-bjerget i går.", "We saw Mount Fuji yesterday."),
     ])
 
     func testUsesAFormAndKeepsTheCardsSense() {
@@ -43,6 +45,11 @@ final class DanishExamplesTests: XCTestCase {
 
     func testMultiWordFormsMatchByTheirLastWord() {
         XCTAssertEqual(table.example(danish: "at løbe", english: "to run", forms: ["har løbet"])?.danish, "Han har løbet hele vejen.")
+    }
+
+    func testHyphenatedWordMatchesWhole() {
+        // Not "bjerget" alone, which never mentions Fuji.
+        XCTAssertEqual(table.example(danish: "Fuji-bjerget", english: "Mount Fuji")?.danish, "Vi så Fuji-bjerget i går.")
     }
 
     func testPhraseMatchesInOrder() {

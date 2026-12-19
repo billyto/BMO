@@ -290,11 +290,11 @@ One Danish sentence with its English translation per Danki card, written to the 
 **Data** — `Sources/BMOLib/Resources/danish-examples.json` (~3.3 MB, ~42k pairs), built by `scripts/build-danish-examples.py` from Tatoeba's per-language exports (CC BY 2.0 FR; credited in the README and the file's `_source`; each row keeps its Tatoeba id for attribution). Danish sentences of 3–12 words with an English translation (the first linked one). Shipped in the app, offline. To refresh, re-run the script and commit the JSON
 
 **DanishExamples** (Sources/BMOLib/DanishExamples.swift) — `example(danish:english:forms:)`, with the table indexed by Danish word on first use (`DanishExamples.bundled`)
-- The sentence must use the card's Danish: a single word (or "at"/"en"/"et" + word, via `DanishWordClassService.query`) or one of its `forms` (multi-word forms like "har løbet" by their last word); a 2–3 word phrase must appear in order. Longer phrases get nothing
+- The sentence must use the card's Danish: a single word (or "at"/"en"/"et" + word, via `DanishWordClassService.query`), matched whole ("Fuji-bjerget" needs both parts in order, not just "bjerget"), or one of its `forms` (multi-word forms like "har løbet" by their last word); a 2–3 word phrase must appear in order. Longer phrases get nothing
 - Its English must contain a word of the card's English (stop words dropped; prefix match for 3+ letters, exact for shorter, so "go" ≠ "good"). This keeps the card's sense: tør/dry doesn't get "Tør næsen" (wipe). No sense word → nothing
 - Ranking: no frequent Tatoeba names (Tom, Mary…), then 4–8 words, then shortest, then table order (deterministic)
 
-**Flow** — in `exportForDanki()`, after forms are applied to the local copy of the list (so a sentence can match any form), `AnkiExportModel.danishExamples(for:)` runs in a detached task for cards without an example; `AnkiCardList.setDanishExample` saves only onto a card with none (never replaces, so a future edit sticks) and bumps `updatedAt`. Saved once with the forms
+**Flow** — in `exportForDanki()`, one detached task works out forms (`danishInflections`) and then examples (`danishExamples`, on cards carrying those forms, so a sentence can match any form) for cards without an example. After the await the list is read *again* (cards may have been bookmarked or removed meanwhile) and both results are applied by id; `AnkiCardList.setDanishExample` saves only onto a card with none (never replaces, so a future edit sticks) and bumps `updatedAt`. Saved once, together
 
 ## User Notifications
 

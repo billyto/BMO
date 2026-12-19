@@ -228,21 +228,24 @@ final class AnkiExportModel: ObservableObject {
         // After word classes: forms are only added for the card's own classes.
         // Off the main actor: the first lookups read the ~2 MB and ~3 MB tables.
         let snapshot = settings.ankiCards.cards
-        let inflections = await Task.detached(priority: .userInitiated) {
-            Self.danishInflections(for: snapshot)
+        let (inflections, examples) = await Task.detached(priority: .userInitiated) {
+            let inflections = Self.danishInflections(for: snapshot)
+            // After forms: a sentence may use any of the word's forms.
+            var withForms = snapshot
+            for (index, (_, inflection)) in inflections.enumerated() {
+                withForms[index].danishInflection = inflection
+            }
+            return (inflections, Self.danishExamples(for: withForms))
         }.value
-        // Applied to a copy and saved once: each change to `ankiCards`
+        // Read the list again after the await, not before: cards may have been
+        // bookmarked or removed meanwhile. Results go on by id (a removed card
+        // is skipped) to a copy that's saved once: each change to `ankiCards`
         // re-encodes and saves the whole list.
         var list = settings.ankiCards
         let now = Date()
         for (id, inflection) in inflections {
             list.setDanishInflection(inflection, forCardID: id, at: now)
         }
-        // After forms: a sentence may use any of the word's forms.
-        let withForms = list.cards
-        let examples = await Task.detached(priority: .userInitiated) {
-            Self.danishExamples(for: withForms)
-        }.value
         for (id, example) in examples {
             list.setDanishExample(example, forCardID: id, at: now)
         }

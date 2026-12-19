@@ -86,7 +86,8 @@ struct DanishExamples: Sendable {
 
     /// One sentence for a card, or nil when none fits:
     /// - It uses the card's Danish: for a single word (or "at"/"en"/"et" +
-    ///   word) the word or one of `forms` (hund → hunden, hunde…); for a
+    ///   word) the whole word (both parts of "Fuji-bjerget") or one of
+    ///   `forms` (hund → hunden, hunde…); for a
     ///   phrase of up to 3 words, the whole phrase in order.
     /// - Its English contains a word of the card's English (by prefix, so
     ///   "dog" matches "dogs"; words under 3 letters must match exactly, so
@@ -99,13 +100,15 @@ struct DanishExamples: Sendable {
 
         let candidates: [Int]
         if let query = DanishWordClassService.query(for: danish) {
-            // Multi-word forms ("har løbet") are matched by their last word.
-            let wanted = Set(([query.word] + forms).compactMap { Self.words(in: $0).last })
-            candidates = Array(Set(wanted.flatMap { index[$0] ?? [] })).sorted()
+            // The word itself must appear whole: "Fuji-bjerget" needs both
+            // "fuji" and "bjerget", in order. Multi-word forms ("har løbet")
+            // are matched by their last word.
+            let formWords = Set(forms.compactMap { Self.words(in: $0).last })
+            candidates = Array(Set(sentences(containing: Self.words(in: query.word)) + formWords.flatMap { index[$0] ?? [] })).sorted()
         } else {
             let phrase = Self.words(in: danish)
-            guard (2...3).contains(phrase.count), let first = phrase.first else { return nil }
-            candidates = (index[first] ?? []).filter { sentences[$0].danishWords.containsRun(phrase) }
+            guard (2...3).contains(phrase.count) else { return nil }
+            candidates = sentences(containing: phrase)
         }
 
         let best = candidates
@@ -114,6 +117,13 @@ struct DanishExamples: Sendable {
             }
             .min { rank(sentences[$0], $0) < rank(sentences[$1], $1) }
         return best.map { CardExample(danish: sentences[$0].danish, translation: sentences[$0].english) }
+    }
+
+    /// Indices of the sentences that contain `run` in order, with nothing between.
+    private func sentences(containing run: [String]) -> [Int] {
+        guard let first = run.first else { return [] }
+        let withFirst = index[first] ?? []
+        return run.count == 1 ? withFirst : withFirst.filter { sentences[$0].danishWords.containsRun(run) }
     }
 
     private func rank(_ sentence: Sentence, _ index: Int) -> (Int, Int, Int, Int) {
