@@ -167,4 +167,40 @@ final class AnkiCardListTests: XCTestCase {
 
         XCTAssertNil(list.cards.first?.danishWordClasses)
     }
+
+    func testSetDanishInflectionSavesAndBumpsUpdatedAt() {
+        let card = AnkiCard(danish: "hund", english: "dog", sourceLang: .danish)
+        var list = AnkiCardList(cards: [card])
+        let time = Date(timeIntervalSince1970: 1_795_000_000)
+
+        list.setDanishInflection(DanishInflection(gender: .en, forms: ["plural": "hunde"]), forCardID: card.id, at: time)
+
+        XCTAssertEqual(list.cards.first?.danishInflection, DanishInflection(gender: .en, forms: ["plural": "hunde"]))
+        XCTAssertEqual(list.cards.first?.updatedAt, time)
+    }
+
+    func testSetDanishInflectionBumpsOnlyOnChange() {
+        let first = Date(timeIntervalSince1970: 1_795_000_000)
+        let saved = DanishInflection(gender: .en, forms: ["plural": "hunde"])
+        let card = AnkiCard(danish: "hund", english: "dog", danishInflection: saved, sourceLang: .danish, updatedAt: first)
+        var list = AnkiCardList(cards: [card])
+
+        // Same answer: no change, so Danki isn't told the card changed.
+        list.setDanishInflection(saved, forCardID: card.id, at: first.addingTimeInterval(60))
+        XCTAssertEqual(list.cards.first?.updatedAt, first)
+
+        // A different answer replaces the old one.
+        let later = first.addingTimeInterval(120)
+        list.setDanishInflection(DanishInflection(forms: ["past": "løb"]), forCardID: card.id, at: later)
+        XCTAssertEqual(list.cards.first?.danishInflection, DanishInflection(forms: ["past": "løb"]))
+        XCTAssertEqual(list.cards.first?.updatedAt, later)
+
+        // Nothing found any more clears it; an empty answer counts as nothing.
+        let latest = first.addingTimeInterval(180)
+        list.setDanishInflection(DanishInflection(), forCardID: card.id, at: latest)
+        XCTAssertNil(list.cards.first?.danishInflection)
+        XCTAssertEqual(list.cards.first?.updatedAt, latest)
+        list.setDanishInflection(nil, forCardID: card.id, at: latest.addingTimeInterval(60))
+        XCTAssertEqual(list.cards.first?.updatedAt, latest)
+    }
 }

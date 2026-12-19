@@ -208,7 +208,7 @@ final class AnkiExportModel: ObservableObject {
     /// Exports every bookmarked card, pending or exported, as the Danki JSON
     /// file (see `DankiExporter`), overwriting the previous one, and reveals
     /// it in Finder. Fills in missing IPA and word classes the same way as
-    /// the Anki export. Leaves `exportedAt` alone: that tracks Anki only.
+    /// the Anki export, then noun gender and word forms (Danki only). Leaves `exportedAt` alone: that tracks Anki only.
     ///
     /// With no cards it still runs when an earlier file exists, writing an
     /// empty snapshot so Danki learns the last cards were removed.
@@ -224,6 +224,22 @@ final class AnkiExportModel: ObservableObject {
         defer { isExporting = false }
 
         let unavailable = await fillMissingDetails(in: &cards, settings: settings)
+        // After word classes: forms are only added for the card's own classes.
+        // Off the main actor: the first lookup reads the ~2 MB table.
+        let snapshot = settings.ankiCards.cards
+        let inflections = await Task.detached(priority: .userInitiated) {
+            Self.danishInflections(for: snapshot)
+        }.value
+        // Applied to a copy and saved once: each change to `ankiCards`
+        // re-encodes and saves the whole list.
+        var list = settings.ankiCards
+        let now = Date()
+        for (id, inflection) in inflections {
+            list.setDanishInflection(inflection, forCardID: id, at: now)
+        }
+        if list != settings.ankiCards {
+            settings.ankiCards = list
+        }
         // Re-read the saved list rather than using the local copy: it has the
         // `updatedAt` each fill-in got, and drops any card removed meanwhile.
         cards = settings.ankiCards.cards
@@ -300,6 +316,20 @@ final class AnkiExportModel: ObservableObject {
             }
         }
         return unavailable
+    }
+
+    /// Gender and forms from the bundled table for every card (nil when it
+    /// has none), limited to the card's current word classes. The caller
+    /// saves them with `AnkiCardList.setDanishInflection`. Offline and quick,
+    /// so it covers every card each time, and a card's forms follow its word
+    /// classes and the table.
+    nonisolated static func danishInflections(
+        for cards: [AnkiCard],
+        table: DanishForms = .bundled
+    ) -> [(UUID, DanishInflection?)] {
+        cards.map { card in
+            (card.id, table.inflection(for: card.danish, classes: AnkiExporter.wordClasses(for: card)))
+        }
     }
 
     static func unavailableNotice(

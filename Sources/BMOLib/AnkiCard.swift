@@ -19,11 +19,16 @@ struct AnkiCard: Codable, Identifiable, Equatable {
     /// answers are stored: nil means "not looked up yet". Optional, so cards
     /// saved before this field existed still decode.
     var danishWordClasses: [WordClass]?
+    /// Noun gender and inflected forms for Danki, from the bundled Wiktionary
+    /// table (`DanishForms`). Worked out again at every Danki export, for the
+    /// card's word classes at that time; nil when the table has nothing for
+    /// the word. Optional, so older cards still decode.
+    var danishInflection: DanishInflection?
     /// The language the user translated from. Context only — doesn't affect
     /// the card layout.
     let sourceLang: Language
     let createdAt: Date
-    /// Last time IPA or word classes were filled in after the card was made.
+    /// Last time IPA, word classes or inflection were filled in after the card was made.
     /// Nil when it hasn't changed since `createdAt`. Optional, so cards saved
     /// before this field existed still decode. Danki uses it (via
     /// `lastModified`) to tell an updated card from one it already has.
@@ -44,6 +49,7 @@ struct AnkiCard: Codable, Identifiable, Equatable {
         english: String,
         ipa: String? = nil,
         danishWordClasses: [WordClass]? = nil,
+        danishInflection: DanishInflection? = nil,
         sourceLang: Language,
         createdAt: Date = Date(),
         updatedAt: Date? = nil,
@@ -54,6 +60,7 @@ struct AnkiCard: Codable, Identifiable, Equatable {
         self.english = english
         self.ipa = ipa
         self.danishWordClasses = danishWordClasses?.isEmpty == true ? nil : danishWordClasses
+        self.danishInflection = danishInflection?.isEmpty == true ? nil : danishInflection
         self.sourceLang = sourceLang
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -177,6 +184,20 @@ struct AnkiCardList: Equatable {
     mutating func setDanishWordClasses(_ classes: [WordClass], forCardID id: UUID, at date: Date = Date()) {
         guard !classes.isEmpty, let index = cards.firstIndex(where: { $0.id == id }) else { return }
         cards[index].danishWordClasses = classes
+        cards[index].updatedAt = date
+    }
+
+    /// Saves the gender and forms worked out at export time, replacing the
+    /// earlier ones: the table is their only source, so a change means the
+    /// card's word classes (or the table) changed, e.g. forms worked out from
+    /// the English fallback class before Wiktionary gave the Danish one.
+    /// Bumps `updatedAt` only on a change, so an export that finds the same
+    /// forms doesn't make Danki re-apply the card.
+    mutating func setDanishInflection(_ inflection: DanishInflection?, forCardID id: UUID, at date: Date = Date()) {
+        guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
+        let new = inflection?.isEmpty == true ? nil : inflection
+        guard new != cards[index].danishInflection else { return }
+        cards[index].danishInflection = new
         cards[index].updatedAt = date
     }
 }

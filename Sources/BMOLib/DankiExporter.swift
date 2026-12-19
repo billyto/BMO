@@ -41,6 +41,8 @@ enum DankiExporter {
         var translations: [String: String]
         var ipa: String?
         var wordClasses: [WordClass]
+        var gender: NounGender?
+        var forms: [String: String]?
         var tags: [String]
         var sourceLanguage: String
         var createdAt: Date
@@ -69,10 +71,12 @@ enum DankiExporter {
             translations: ["en": card.english],
             ipa: ipa(card.ipa),
             wordClasses: AnkiExporter.wordClasses(for: card),
+            gender: card.danishInflection?.gender,
+            forms: card.danishInflection.flatMap { $0.forms.isEmpty ? nil : $0.forms },
             tags: [AnkiExporter.tag],
             sourceLanguage: card.sourceLang.dankiCode,
             createdAt: card.createdAt,
-            // Bumped when IPA or word classes are filled in later, so Danki
+            // Bumped when IPA, word classes or forms are filled in later, so Danki
             // can tell the card changed since the last file.
             updatedAt: card.lastModified,
             // Removed cards are gone from Sig, not kept as tombstones, so
