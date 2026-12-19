@@ -90,5 +90,20 @@ final class AnkiCardTests: XCTestCase {
         XCTAssertEqual(decoded.first?.danish, "Hej")
         XCTAssertNil(decoded.first?.danishWordClasses)
         XCTAssertNil(decoded.first?.updatedAt)
+        XCTAssertNil(decoded.first?.danishInflection)
+    }
+
+    func testInflectionRoundTrips() throws {
+        let card = AnkiCard(
+            danish: "hund", english: "dog",
+            danishInflection: DanishInflection(gender: .en, forms: ["plural": "hunde"]),
+            sourceLang: .danish
+        )
+        let decoded = try JSONDecoder().decode(AnkiCard.self, from: JSONEncoder().encode(card))
+        XCTAssertEqual(decoded.danishInflection, card.danishInflection)
+    }
+
+    func testEmptyInflectionIsStoredAsNil() {
+        XCTAssertNil(AnkiCard(danish: "x", english: "y", danishInflection: DanishInflection(), sourceLang: .danish).danishInflection)
     }
 }

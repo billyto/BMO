@@ -117,6 +117,28 @@ final class DankiExporterTests: XCTestCase {
         XCTAssertEqual(row["deleted"] as? Bool, false)
     }
 
+    func testGenderAndFormsAreWritten() throws {
+        var source = card(danish: "hund", english: "dog")
+        source.danishInflection = DanishInflection(gender: .en, forms: ["definite": "hunden", "plural": "hunde"])
+        let file = DankiExporter.makeFile(cards: [source], deck: "Dansk::fraSig", appVersion: nil, exportedAt: exportedAt)
+        let row = try XCTUnwrap((try json(file)["cards"] as? [[String: Any]])?.first)
+
+        XCTAssertEqual(row["gender"] as? String, "en")
+        XCTAssertEqual(row["forms"] as? [String: String], ["definite": "hunden", "plural": "hunde"])
+    }
+
+    func testMissingGenderAndFormsAreOmitted() throws {
+        var formsOnly = card(danish: "løbe", english: "run")
+        formsOnly.danishInflection = DanishInflection(forms: ["past": "løb"])
+        let file = DankiExporter.makeFile(cards: [card(), formsOnly], deck: "Dansk::fraSig", appVersion: nil, exportedAt: exportedAt)
+        let rows = try XCTUnwrap(try json(file)["cards"] as? [[String: Any]])
+
+        XCTAssertNil(rows[0]["gender"])
+        XCTAssertNil(rows[0]["forms"])
+        XCTAssertNil(rows[1]["gender"])
+        XCTAssertEqual(rows[1]["forms"] as? [String: String], ["past": "løb"])
+    }
+
     func testUpdatedAtFollowsLaterFillIns() throws {
         let filledIn = Date(timeIntervalSince1970: 1_794_500_000)
         let file = DankiExporter.makeFile(

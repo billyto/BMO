@@ -259,11 +259,27 @@ A JSON snapshot of the bookmarked cards for the Danki iPhone app (repo `~/Develo
 - One deck, from `ankiDeckName`. Sig stores no deck id, so `deckID(for:)` is a UUIDv5 of the name under a fixed namespace (never change it). Renaming the deck gives Danki a new deck
 - `wordClasses` comes from `AnkiExporter.wordClasses(for:)`, the same rule as the Anki tags (saved Danish classes, else the English tagger's class)
 - `updatedAt` = `AnkiCard.lastModified`: `AnkiCard.updatedAt` (optional, so older cards still decode) is bumped by `AnkiCardList.setIPA`/`setDanishWordClasses` when export fills in a detail, else `createdAt`. `exportForDanki()` re-reads the saved list after filling in, so the file gets those timestamps (and drops cards removed meanwhile)
+- `gender` and `forms` come from `AnkiCard.danishInflection` (optional, nil until found). See **Danish Gender and Forms** below
 - `deleted` is always false: removed cards aren't kept as tombstones. The contract (`docs/card-format.md` → "Snapshots, updates and deletes") says a file is a full snapshot, so Danki treats a card missing from it as deleted. Deck membership (`deckId`) always follows the file; `updatedAt` only decides card content, so a deck rename (new `deckId`, same `updatedAt`) still moves the cards
 - Empty snapshot: with no cards, `exportForDanki()` still runs when `DankiExporter.previousExportExists()` finds an earlier `Sig-Danki.json` where the export would go, so removing the last card reaches Danki. `AnkiExportModel.hasDankiFile` (refreshed on the list's `onAppear` and after each Danki export, not per redraw) keeps the button on, labelled "Clear Sig's cards from Danki"
 - `exportDirectory()`: `~/Library/Mobile Documents/com~apple~CloudDocs/Danki` when iCloud Drive is signed in (`FileManager.ubiquityIdentityToken`, no entitlement needed) *and* that folder exists (Sig isn't sandboxed), else Downloads. The folder alone isn't enough: it outlives signing out, and a file there would never sync
 
 **Flow**: `AnkiExportModel.exportForDanki()` shares `isExporting`, `errorMessage`/`notice` and `fillMissingDetails(in:settings:)` (IPA + Danish word classes, saved back to the cards) with `exportPending()`. Triggered by `DankiExportButton` under the Anki export button in `AnkiListView`.
+
+## Danish Gender and Forms (Danki)
+
+Noun gender (`en`/`et`) and inflected forms on Danki cards, so "hund" is learnt as en hund, hunden, hunde, hundene. Issue #28. Danki export only: the Anki TSV is unchanged.
+
+**Data** — `Sources/BMOLib/Resources/danish-forms.json` (~2.4 MB, ~35k single words), built by `scripts/build-danish-forms.py` from Kaikki.org's extract of English Wiktionary (CC BY-SA 4.0; credited in the README and in the file's `_source`). Shipped in the app: offline, nothing sent per card. To refresh, re-run the script (it downloads the extract, or takes a local `.jsonl.gz`) and commit the JSON
+- Only keys Danki's `docs/card-format.md` names: nouns `gender`, `definite`, `plural`, `definitePlural`; verbs `present`, `past`, `perfect`; adjectives `neuter`, `plural`. New keys (e.g. `imperative`) need Danki's contract changed first
+- A verb gets `perfect` only when Wiktionary gives the auxiliary (`har`/`er`); a bare participle is dropped rather than guessing `har` (wrong for `er` verbs). So most verbs have present and past only
+- Two entries of the same class for a word: the first wins
+
+**DanishForms** (Sources/BMOLib/DanishForms.swift)
+- `inflection(for:classes:)` follows the issue's rules: single words plus "at X"/"en X"/"et X" (via `DanishWordClassService.query`); only the card's own word classes (`AnkiExporter.wordClasses(for:)`: saved Danish classes, else the English tagger's); a typed article gives the gender and wins over the table; first class wins a shared key (`plural`)
+- `DanishForms.bundled` decodes the table on first use; `DanishInflection.adding(_:)` merges without replacing
+
+**Flow** — `exportForDanki()`, after `fillMissingDetails` (so word classes are in), runs `AnkiExportModel.danishInflections(for:)` in a detached task (the first call decodes the table) over every card, then `AnkiCardList.addDanishInflection` adds only missing keys and bumps `updatedAt` only when something was added. Every export re-checks every card, so a refreshed table or a newly found word class fills in more
 
 ## User Notifications
 

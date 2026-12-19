@@ -167,4 +167,36 @@ final class AnkiCardListTests: XCTestCase {
 
         XCTAssertNil(list.cards.first?.danishWordClasses)
     }
+
+    func testAddDanishInflectionSavesAndBumpsUpdatedAt() {
+        let card = AnkiCard(danish: "hund", english: "dog", sourceLang: .danish)
+        var list = AnkiCardList(cards: [card])
+        let time = Date(timeIntervalSince1970: 1_795_000_000)
+
+        list.addDanishInflection(DanishInflection(gender: .en, forms: ["plural": "hunde"]), forCardID: card.id, at: time)
+
+        XCTAssertEqual(list.cards.first?.danishInflection, DanishInflection(gender: .en, forms: ["plural": "hunde"]))
+        XCTAssertEqual(list.cards.first?.updatedAt, time)
+    }
+
+    func testAddDanishInflectionNeverReplacesAndOnlyBumpsOnChange() {
+        let first = Date(timeIntervalSince1970: 1_795_000_000)
+        let card = AnkiCard(
+            danish: "hund", english: "dog",
+            danishInflection: DanishInflection(gender: .et, forms: ["plural": "hunde"]),
+            sourceLang: .danish, updatedAt: first
+        )
+        var list = AnkiCardList(cards: [card])
+
+        // Nothing new: no change, so Danki isn't told the card changed.
+        list.addDanishInflection(DanishInflection(gender: .en, forms: ["plural": "x"]), forCardID: card.id, at: first.addingTimeInterval(60))
+        XCTAssertEqual(list.cards.first?.danishInflection, DanishInflection(gender: .et, forms: ["plural": "hunde"]))
+        XCTAssertEqual(list.cards.first?.updatedAt, first)
+
+        // A new key is added; the existing ones stay.
+        let later = first.addingTimeInterval(120)
+        list.addDanishInflection(DanishInflection(forms: ["definite": "hunden"]), forCardID: card.id, at: later)
+        XCTAssertEqual(list.cards.first?.danishInflection?.forms, ["plural": "hunde", "definite": "hunden"])
+        XCTAssertEqual(list.cards.first?.updatedAt, later)
+    }
 }
