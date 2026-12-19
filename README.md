@@ -139,6 +139,8 @@ Bookmark translations while you study, then export them as Anki flashcards in on
 Danki is a companion iPhone app for reviewing the same cards. In the Anki list, click **Export all for Danki**. Sig writes every bookmarked card, exported to Anki or not, to `Sig-Danki.json` in **iCloud Drive › Danki** and replaces the previous file. Without iCloud Drive it writes to Downloads instead. Then open the file in Danki. The Danki export doesn't change which cards count as new for Anki.
 
 Single Danish words also get their noun gender (en/et) and word forms where Wiktionary has them: hund → en hund, hunden, hunde, hundene; gå → går, gik, er gået; stor → stort, store. They come from a table built into Sig, so this sends nothing over the network. Danki shows them in a card's details.
+
+Each card also gets an example sentence with its English translation where one fits: hund → "Jeg kan lide hunden." / "I like the dog." The sentences are real ones from Tatoeba, built into Sig too, and are picked to match the card's English meaning (tør as "dry", not "wipe"). A card keeps its sentence once it has one.
 - Change the target deck in Settings → Anki (use `::` for subdecks)
 - Needs Anki 2.1.55 or later. If your Basic note type has a different name (Anki localizes it), pick it in the import dialog
 
@@ -272,7 +274,7 @@ Future versions may include:
 - [ ] Send cards straight to Anki via AnkiConnect
 - [ ] Dark mode support
 - [ ] Global hotkey to show popover
-- [ ] Example sentences
+- [x] Example sentences (Danki export)
 - [ ] More language pairs
 
 ## License
@@ -284,6 +286,7 @@ MIT License - see LICENSE file for details
 - Powered by [DeepL API](https://www.deepl.com/pro-api)
 - Built with SwiftUI and Swift Package Manager
 - Danish genders and word forms: [English Wiktionary](https://en.wiktionary.org) contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via [Kaikki.org](https://kaikki.org). The table (`Sources/BMOLib/Resources/danish-forms.json`, built by `scripts/build-danish-forms.py`) is under that licence too.
+- Example sentences: [Tatoeba](https://tatoeba.org) contributors, [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). The table (`Sources/BMOLib/Resources/danish-examples.json`, built by `scripts/build-danish-examples.py`) keeps each sentence's Tatoeba id.
 - Icon: [Viking](https://thenounproject.com/browse/icons/term/viking/) by Cahya Kurniawan from Noun Project (CC BY 3.0)
 
 ## Contributing

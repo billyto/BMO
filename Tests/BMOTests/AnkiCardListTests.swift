@@ -203,4 +203,19 @@ final class AnkiCardListTests: XCTestCase {
         list.setDanishInflection(nil, forCardID: card.id, at: latest.addingTimeInterval(60))
         XCTAssertEqual(list.cards.first?.updatedAt, latest)
     }
+
+    func testSetDanishExampleNeverReplaces() {
+        let first = Date(timeIntervalSince1970: 1_795_000_000)
+        let card = AnkiCard(danish: "hund", english: "dog", sourceLang: .danish)
+        var list = AnkiCardList(cards: [card])
+        let picked = CardExample(danish: "Jeg kan lide hunden.", translation: "I like the dog.")
+
+        list.setDanishExample(picked, forCardID: card.id, at: first)
+        XCTAssertEqual(list.cards.first?.danishExample, picked)
+        XCTAssertEqual(list.cards.first?.updatedAt, first)
+
+        list.setDanishExample(CardExample(danish: "Hunde gør.", translation: "Dogs bark."), forCardID: card.id, at: first.addingTimeInterval(60))
+        XCTAssertEqual(list.cards.first?.danishExample, picked)
+        XCTAssertEqual(list.cards.first?.updatedAt, first)
+    }
 }

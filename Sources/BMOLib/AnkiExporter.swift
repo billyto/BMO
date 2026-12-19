@@ -208,7 +208,8 @@ final class AnkiExportModel: ObservableObject {
     /// Exports every bookmarked card, pending or exported, as the Danki JSON
     /// file (see `DankiExporter`), overwriting the previous one, and reveals
     /// it in Finder. Fills in missing IPA and word classes the same way as
-    /// the Anki export, then noun gender and word forms (Danki only). Leaves `exportedAt` alone: that tracks Anki only.
+    /// the Anki export, then noun gender, word forms and an example sentence
+    /// (Danki only). Leaves `exportedAt` alone: that tracks Anki only.
     ///
     /// With no cards it still runs when an earlier file exists, writing an
     /// empty snapshot so Danki learns the last cards were removed.
@@ -225,7 +226,7 @@ final class AnkiExportModel: ObservableObject {
 
         let unavailable = await fillMissingDetails(in: &cards, settings: settings)
         // After word classes: forms are only added for the card's own classes.
-        // Off the main actor: the first lookup reads the ~2 MB table.
+        // Off the main actor: the first lookups read the ~2 MB and ~3 MB tables.
         let snapshot = settings.ankiCards.cards
         let inflections = await Task.detached(priority: .userInitiated) {
             Self.danishInflections(for: snapshot)
@@ -236,6 +237,14 @@ final class AnkiExportModel: ObservableObject {
         let now = Date()
         for (id, inflection) in inflections {
             list.setDanishInflection(inflection, forCardID: id, at: now)
+        }
+        // After forms: a sentence may use any of the word's forms.
+        let withForms = list.cards
+        let examples = await Task.detached(priority: .userInitiated) {
+            Self.danishExamples(for: withForms)
+        }.value
+        for (id, example) in examples {
+            list.setDanishExample(example, forCardID: id, at: now)
         }
         if list != settings.ankiCards {
             settings.ankiCards = list
@@ -329,6 +338,20 @@ final class AnkiExportModel: ObservableObject {
     ) -> [(UUID, DanishInflection?)] {
         cards.map { card in
             (card.id, table.inflection(for: card.danish, classes: AnkiExporter.wordClasses(for: card)))
+        }
+    }
+
+    /// An example sentence from the bundled table for each card that has
+    /// none yet and gets a match, using the card's forms. The caller saves
+    /// them with `AnkiCardList.setDanishExample`.
+    nonisolated static func danishExamples(
+        for cards: [AnkiCard],
+        table: DanishExamples = .bundled
+    ) -> [(UUID, CardExample)] {
+        cards.compactMap { card in
+            guard card.danishExample == nil else { return nil }
+            let forms = card.danishInflection.map { Array($0.forms.values) } ?? []
+            return table.example(danish: card.danish, english: card.english, forms: forms).map { (card.id, $0) }
         }
     }
 
