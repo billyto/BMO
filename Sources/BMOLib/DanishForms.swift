@@ -23,7 +23,8 @@ struct DanishInflection: Codable, Equatable, Sendable {
     var isEmpty: Bool { gender == nil && forms.isEmpty }
 
     /// `self` plus whatever `other` has that `self` doesn't: a gender or form
-    /// already here is never replaced.
+    /// already here is never replaced. Used to combine the classes of one
+    /// lookup.
     func adding(_ other: DanishInflection) -> DanishInflection {
         DanishInflection(
             gender: gender ?? other.gender,
@@ -91,9 +92,11 @@ struct DanishForms: Sendable {
         return result.isEmpty ? nil : result
     }
 
-    /// "en hund" → en, "et hus" → et; nil without a leading article.
+    /// "en hund" → en, "et hus" → et; nil without a leading article. Splits
+    /// the text the same way as `DanishWordClassService.query(for:)`, so
+    /// quoted text like «en hus» still counts as typed.
     static func typedGender(_ danish: String) -> NounGender? {
-        let words = danish.split(whereSeparator: \.isWhitespace)
+        let words = DanishWordClassService.words(in: danish)
         guard words.count == 2 else { return nil }
         return NounGender(rawValue: words[0].lowercased())
     }

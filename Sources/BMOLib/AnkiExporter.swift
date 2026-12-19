@@ -230,8 +230,15 @@ final class AnkiExportModel: ObservableObject {
         let inflections = await Task.detached(priority: .userInitiated) {
             Self.danishInflections(for: snapshot)
         }.value
+        // Applied to a copy and saved once: each change to `ankiCards`
+        // re-encodes and saves the whole list.
+        var list = settings.ankiCards
+        let now = Date()
         for (id, inflection) in inflections {
-            settings.ankiCards.addDanishInflection(inflection, forCardID: id)
+            list.setDanishInflection(inflection, forCardID: id, at: now)
+        }
+        if list != settings.ankiCards {
+            settings.ankiCards = list
         }
         // Re-read the saved list rather than using the local copy: it has the
         // `updatedAt` each fill-in got, and drops any card removed meanwhile.
@@ -311,17 +318,17 @@ final class AnkiExportModel: ObservableObject {
         return unavailable
     }
 
-    /// Gender and forms from the bundled table for each card that has any,
-    /// limited to the card's word classes. The caller adds them with
-    /// `AnkiCardList.addDanishInflection`, which keeps what a card already
-    /// has. Offline and quick, so it covers every card each time: a newer
-    /// table or a newly found word class can add forms to a card with some.
+    /// Gender and forms from the bundled table for every card (nil when it
+    /// has none), limited to the card's current word classes. The caller
+    /// saves them with `AnkiCardList.setDanishInflection`. Offline and quick,
+    /// so it covers every card each time, and a card's forms follow its word
+    /// classes and the table.
     nonisolated static func danishInflections(
         for cards: [AnkiCard],
         table: DanishForms = .bundled
-    ) -> [(UUID, DanishInflection)] {
-        cards.compactMap { card in
-            table.inflection(for: card.danish, classes: AnkiExporter.wordClasses(for: card)).map { (card.id, $0) }
+    ) -> [(UUID, DanishInflection?)] {
+        cards.map { card in
+            (card.id, table.inflection(for: card.danish, classes: AnkiExporter.wordClasses(for: card)))
         }
     }
 

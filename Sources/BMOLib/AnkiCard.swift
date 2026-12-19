@@ -20,9 +20,9 @@ struct AnkiCard: Codable, Identifiable, Equatable {
     /// saved before this field existed still decode.
     var danishWordClasses: [WordClass]?
     /// Noun gender and inflected forms for Danki, from the bundled Wiktionary
-    /// table (`DanishForms`). Filled in at Danki export time; nil until then
-    /// or when the table has nothing for the word. Optional, so older cards
-    /// still decode.
+    /// table (`DanishForms`). Worked out again at every Danki export, for the
+    /// card's word classes at that time; nil when the table has nothing for
+    /// the word. Optional, so older cards still decode.
     var danishInflection: DanishInflection?
     /// The language the user translated from. Context only — doesn't affect
     /// the card layout.
@@ -187,15 +187,17 @@ struct AnkiCardList: Equatable {
         cards[index].updatedAt = date
     }
 
-    /// Adds gender and forms found at export time to the card. Never replaces
-    /// what's already there; bumps `updatedAt` only when something was added,
-    /// so an export that finds nothing new doesn't make Danki re-apply the card.
-    mutating func addDanishInflection(_ inflection: DanishInflection, forCardID id: UUID, at date: Date = Date()) {
+    /// Saves the gender and forms worked out at export time, replacing the
+    /// earlier ones: the table is their only source, so a change means the
+    /// card's word classes (or the table) changed, e.g. forms worked out from
+    /// the English fallback class before Wiktionary gave the Danish one.
+    /// Bumps `updatedAt` only on a change, so an export that finds the same
+    /// forms doesn't make Danki re-apply the card.
+    mutating func setDanishInflection(_ inflection: DanishInflection?, forCardID id: UUID, at date: Date = Date()) {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
-        let current = cards[index].danishInflection ?? DanishInflection()
-        let merged = current.adding(inflection)
-        guard merged != current else { return }
-        cards[index].danishInflection = merged
+        let new = inflection?.isEmpty == true ? nil : inflection
+        guard new != cards[index].danishInflection else { return }
+        cards[index].danishInflection = new
         cards[index].updatedAt = date
     }
 }

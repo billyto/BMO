@@ -49,6 +49,8 @@ final class DanishFormsTests: XCTestCase {
         XCTAssertEqual(table.inflection(for: "et hus", classes: [.noun])?.forms, ["definite": "huset"])
         // Even with nothing in the table.
         XCTAssertEqual(table.inflection(for: "en kat", classes: [.noun]), DanishInflection(gender: .en))
+        // Quoted or copied text still counts as typed.
+        XCTAssertEqual(table.inflection(for: "«en hus»", classes: [.noun])?.gender, .en)
     }
 
     func testInfinitiveMarkerKeepsOnlyVerbForms() {
@@ -74,6 +76,7 @@ final class DanishFormsTests: XCTestCase {
     func testTypedGender() {
         XCTAssertEqual(DanishForms.typedGender("en hund"), .en)
         XCTAssertEqual(DanishForms.typedGender("Et hus"), .et)
+        XCTAssertEqual(DanishForms.typedGender("«en hus»"), .en)
         XCTAssertNil(DanishForms.typedGender("hund"))
         XCTAssertNil(DanishForms.typedGender("at løbe"))
     }
@@ -94,6 +97,9 @@ final class DanishFormsTests: XCTestCase {
         XCTAssertEqual(table.inflection(for: "barn", classes: [.noun])?.forms["plural"], "børn")
         XCTAssertEqual(table.inflection(for: "gå", classes: [.verb])?.forms["past"], "gik")
         XCTAssertEqual(table.inflection(for: "stor", classes: [.adjective])?.forms["neuter"], "stort")
+        // Gender markers and mis-parsed compounds aren't forms.
+        XCTAssertNil(table.inflection(for: "akutbil", classes: [.noun])?.forms["definite"])
+        XCTAssertEqual(table.inflection(for: "elcykel", classes: [.noun])?.forms["plural"], "elcykler")
     }
 
     func testBundledTableUsesOnlyContractKeys() throws {
@@ -110,6 +116,12 @@ final class DanishFormsTests: XCTestCase {
                 let keys = try XCTUnwrap(allowed[wordClass], "\(word): unexpected class \(wordClass)")
                 XCTAssertTrue(Set(forms.keys).isSubset(of: keys), "\(word) \(wordClass): \(forms.keys)")
                 if let gender = forms["gender"] { XCTAssertNotNil(NounGender(rawValue: gender), word) }
+                for (key, form) in forms where key != "gender" {
+                    XCTAssertGreaterThanOrEqual(form.count, 3, "\(word) \(key): \(form)")
+                }
+                if let perfect = forms["perfect"] {
+                    XCTAssertTrue(perfect.hasPrefix("har ") || perfect.hasPrefix("er "), "\(word): \(perfect)")
+                }
             }
         }
     }
@@ -120,9 +132,9 @@ final class DanishFormsTests: XCTestCase {
         let dog = AnkiCard(danish: "hund", english: "dog", danishWordClasses: [.noun], sourceLang: .danish)
         let phrase = AnkiCard(danish: "god morgen", english: "good morning", sourceLang: .danish)
         let found = AnkiExportModel.danishInflections(for: [dog, phrase], table: table)
-        XCTAssertEqual(found.count, 1)
-        XCTAssertEqual(found.first?.0, dog.id)
-        XCTAssertEqual(found.first?.1.gender, .en)
+        XCTAssertEqual(found.map(\.0), [dog.id, phrase.id])
+        XCTAssertEqual(found[0].1?.gender, .en)
+        XCTAssertNil(found[1].1)
     }
 
     func testFillFallsBackToTheEnglishClass() {
@@ -130,5 +142,21 @@ final class DanishFormsTests: XCTestCase {
         let run = AnkiCard(danish: "løbe", english: "run", sourceLang: .danish)
         let found = AnkiExportModel.danishInflections(for: [run], table: table)
         XCTAssertEqual(found.first?.1, DanishInflection(forms: ["present": "løber", "past": "løb"]))
+    }
+
+    func testFormsFollowTheCardsCurrentClasses() {
+        // First export: English fallback says verb. Later Wiktionary says noun only.
+        let run = AnkiCard(danish: "løbe", english: "run", sourceLang: .danish)
+        var list = AnkiCardList(cards: [run])
+        for (id, inflection) in AnkiExportModel.danishInflections(for: list.cards, table: table) {
+            list.setDanishInflection(inflection, forCardID: id)
+        }
+        XCTAssertEqual(list.cards[0].danishInflection?.forms["past"], "løb")
+
+        list.setDanishWordClasses([.noun], forCardID: run.id)
+        for (id, inflection) in AnkiExportModel.danishInflections(for: list.cards, table: table) {
+            list.setDanishInflection(inflection, forCardID: id)
+        }
+        XCTAssertEqual(list.cards[0].danishInflection, DanishInflection(gender: .en, forms: ["definite": "løben", "plural": "løber"]))
     }
 }

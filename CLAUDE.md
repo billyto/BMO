@@ -273,13 +273,14 @@ Noun gender (`en`/`et`) and inflected forms on Danki cards, so "hund" is learnt 
 **Data** — `Sources/BMOLib/Resources/danish-forms.json` (~2.4 MB, ~35k single words), built by `scripts/build-danish-forms.py` from Kaikki.org's extract of English Wiktionary (CC BY-SA 4.0; credited in the README and in the file's `_source`). Shipped in the app: offline, nothing sent per card. To refresh, re-run the script (it downloads the extract, or takes a local `.jsonl.gz`) and commit the JSON
 - Only keys Danki's `docs/card-format.md` names: nouns `gender`, `definite`, `plural`, `definitePlural`; verbs `present`, `past`, `perfect`; adjectives `neuter`, `plural`. New keys (e.g. `imperative`) need Danki's contract changed first
 - A verb gets `perfect` only when Wiktionary gives the auxiliary (`har`/`er`); a bare participle is dropped rather than guessing `har` (wrong for `er` verbs). So most verbs have present and past only
+- Parser leftovers are dropped: forms under 3 letters (gender markers like `c` filed as a definite), and noun forms that don't start like the word (vowel change allowed: and → ænder), which catches compounds whose entry inflects only the last part (elcykel → cykler)
 - Two entries of the same class for a word: the first wins
 
 **DanishForms** (Sources/BMOLib/DanishForms.swift)
-- `inflection(for:classes:)` follows the issue's rules: single words plus "at X"/"en X"/"et X" (via `DanishWordClassService.query`); only the card's own word classes (`AnkiExporter.wordClasses(for:)`: saved Danish classes, else the English tagger's); a typed article gives the gender and wins over the table; first class wins a shared key (`plural`)
-- `DanishForms.bundled` decodes the table on first use; `DanishInflection.adding(_:)` merges without replacing
+- `inflection(for:classes:)` follows the issue's rules: single words plus "at X"/"en X"/"et X" (via `DanishWordClassService.query`); only the card's own word classes (`AnkiExporter.wordClasses(for:)`: saved Danish classes, else the English tagger's); a typed article gives the gender and wins over the table (tokens split by `DanishWordClassService.words(in:)`, so «en hus» counts); first class wins a shared key (`plural`)
+- `DanishForms.bundled` decodes the table on first use
 
-**Flow** — `exportForDanki()`, after `fillMissingDetails` (so word classes are in), runs `AnkiExportModel.danishInflections(for:)` in a detached task (the first call decodes the table) over every card, then `AnkiCardList.addDanishInflection` adds only missing keys and bumps `updatedAt` only when something was added. Every export re-checks every card, so a refreshed table or a newly found word class fills in more
+**Flow** — `exportForDanki()`, after `fillMissingDetails` (so word classes are in), runs `AnkiExportModel.danishInflections(for:)` in a detached task (the first call decodes the table) over every card, then applies the results with `AnkiCardList.setDanishInflection` to a copy of the list and saves it once (each `ankiCards` change re-encodes the whole list). `setDanishInflection` *replaces* the saved value and bumps `updatedAt` only when it differs: the table is the only source, so a card's forms follow its current word classes (e.g. verb forms from the English fallback are dropped once Wiktionary says noun) and a refreshed table
 
 ## User Notifications
 

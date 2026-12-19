@@ -244,11 +244,16 @@ final class DanishWordClassService: Sendable {
         }
     }
 
-    static func query(for text: String) -> Query? {
-        let words = text
+    /// The text's words, with surrounding punctuation stripped: «en hus» → en, hus.
+    static func words(in text: String) -> [String] {
+        text
             .split(whereSeparator: \.isWhitespace)
             .map { $0.trimmingCharacters(in: .punctuationCharacters) }
             .filter { !$0.isEmpty }
+    }
+
+    static func query(for text: String) -> Query? {
+        let words = words(in: text)
         switch words.count {
         case 1:
             return Query(word: words[0], implied: nil)
