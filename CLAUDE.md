@@ -200,6 +200,15 @@ Optional IPA transcription (e.g. `/hɛjˀ/`) shown alongside whichever side of a
 - Popover: `TranslatorViewModel.danishIPA`, recomputed in `refreshDanishIPA(source:translated:from:to:)` after a successful translation, on `swapLanguages()`, and on `restore(from:)` (not persisted in `HistoryItem` — recomputed on demand rather than migrating its schema)
 - Services/hotkey floating window: `TranslationResultViewModel.fetchDanishIPAIfNeeded(original:translated:detectedSource:)`, called once via `.task { }` on `TranslationResultView` so SwiftUI cancels it automatically if the window closes mid-lookup
 
+## Danish Voice
+
+Which voice reads Danish aloud (popover, History rows, floating window). Issue #33.
+
+**DanishVoice** (Sources/BMOLib/DanishVoice.swift) — same rule as Danki's `DanishVoice`: the best installed Danish voice (premium, then enhanced, then standard; ties by identifier), unless the user picked one. `AVSpeechSynthesisVoice(language: "da-DK")` alone gives the robotic compact Sara even when Sara/Magnus (Enhanced) are installed, so every Danish utterance goes through `AppSettings.danishSpeechVoice`
+- `AppSettings.danishVoiceIdentifier`: nil = Automatic. A picked voice that's been removed since falls back to Automatic (`resolve(preferred:from:)`)
+- Settings → Pronunciation → `DanishVoiceRow`: picker (Automatic + `choices(from:)`, which drops the duplicate compact/super-compact Sara), a sample button, and a hint pointing to System Settings → Accessibility → Spoken Content → Manage Voices when only standard voices are installed
+- English playback is unchanged (`en-US` default voice)
+
 ## Anki Export (v1.10)
 
 Bookmark translations from any surface, then export the pending ones as an Anki text-import file. Spec: `requirements/req_1_10.md`. AnkiConnect (direct push) is deliberately deferred.

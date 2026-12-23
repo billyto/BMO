@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import Carbon
+import AVFoundation
 
 // Hotkey configuration
 struct Hotkey: Codable, Equatable {
@@ -100,6 +101,7 @@ class AppSettings: ObservableObject {
     private let historyKey = "translationHistory"
     private let showIPAKey = "showIPA"
     private let showWordClassKey = "showWordClass"
+    private let danishVoiceIdentifierKey = "danishVoiceIdentifier"
     private let ankiCardsKey = "ankiCards"
     private let ankiDeckNameKey = "ankiDeckName"
     private let ankiIncludeIPAKey = "ankiIncludeIPA"
@@ -172,6 +174,20 @@ class AppSettings: ObservableObject {
         }
     }
 
+    /// The voice that reads Danish (an `AVSpeechSynthesisVoice` identifier). Nil = Automatic:
+    /// the best installed Danish voice (`DanishVoice.best`). A voice that's been removed since
+    /// falls back to Automatic too.
+    @Published var danishVoiceIdentifier: String? {
+        didSet {
+            defaults.set(danishVoiceIdentifier, forKey: danishVoiceIdentifierKey)
+        }
+    }
+
+    /// The system voice to read Danish with, following `danishVoiceIdentifier`.
+    var danishSpeechVoice: AVSpeechSynthesisVoice? {
+        DanishVoice.speechVoice(preferred: danishVoiceIdentifier)
+    }
+
     @Published var translationHistory: [HistoryItem] {
         didSet {
             if let data = try? JSONEncoder().encode(translationHistory) {
@@ -237,6 +253,7 @@ class AppSettings: ObservableObject {
         self.historyEnabled = defaults.object(forKey: historyEnabledKey) as? Bool ?? false
         self.showIPA = defaults.object(forKey: showIPAKey) as? Bool ?? false
         self.showWordClass = defaults.object(forKey: showWordClassKey) as? Bool ?? false
+        self.danishVoiceIdentifier = defaults.string(forKey: danishVoiceIdentifierKey)
 
         if let data = defaults.data(forKey: historyKey),
            let decoded = try? JSONDecoder().decode([HistoryItem].self, from: data) {

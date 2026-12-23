@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 
 struct SettingsView: View {
     let onBack: () -> Void
@@ -117,6 +118,7 @@ struct SettingsView: View {
                     SectionDivider()
 
                     SettingsSectionHeader(label: "Pronunciation")
+                    DanishVoiceRow(selection: $settings.danishVoiceIdentifier)
                     SettingsRow(
                         title: "Show IPA pronunciation",
                         subtitle: "Danish pronunciation guide (e.g. /hɛjˀ/) shown with translations",
@@ -271,6 +273,80 @@ private struct EspeakStatusRow: View {
                 .font(.system(size: 11))
                 .foregroundColor(SigTheme.textMuted)
         }
+    }
+}
+
+/// Picks the voice that reads Danish: Automatic (the best installed one) or a specific voice,
+/// with a button to hear it. Points to System Settings when only the robotic standard voices
+/// are installed.
+private struct DanishVoiceRow: View {
+    @Binding var selection: String?
+    @State private var voices: [VoiceInfo] = []
+    @State private var synthesizer = AVSpeechSynthesizer()
+
+    static let sample = "Hej! Hvordan har du det i dag?"
+
+    private var choices: [VoiceInfo] { DanishVoice.choices(from: voices) }
+
+    /// Shows a voice that's been removed since as Automatic, which is what speaking uses.
+    private var pickerSelection: Binding<String?> {
+        Binding(
+            get: { choices.contains { $0.identifier == selection } ? selection : nil },
+            set: { selection = $0 }
+        )
+    }
+
+    private var automaticLabel: String {
+        guard let best = DanishVoice.best(from: voices) else { return "Automatic" }
+        return "Automatic (\(best.label))"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Danish voice")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(SigTheme.textPrimary)
+                    Text("Reads Danish aloud")
+                        .font(.system(size: 11.5))
+                        .foregroundColor(SigTheme.textMuted)
+                }
+                Spacer()
+                Picker("Danish voice", selection: pickerSelection) {
+                    Text(automaticLabel).tag(String?.none)
+                    if !choices.isEmpty { Divider() }
+                    ForEach(choices) { voice in
+                        Text(voice.label).tag(Optional(voice.identifier))
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Button(action: playSample) {
+                    Image(systemName: "speaker.wave.2")
+                }
+                .buttonStyle(.borderless)
+                .help("Hear this voice")
+                .accessibilityLabel("Hear this voice")
+            }
+            if (DanishVoice.best(from: voices)?.quality ?? .standard) == .standard {
+                Text("For a more natural voice, download Sara or Magnus (Enhanced) in System Settings → Accessibility → Spoken Content → System voice → Manage Voices… → Danish.")
+                    .font(.system(size: 11))
+                    .foregroundColor(SigTheme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 10)
+        .onAppear { voices = DanishVoice.installed() }
+        .onDisappear { synthesizer.stopSpeaking(at: .immediate) }
+    }
+
+    private func playSample() {
+        synthesizer.stopSpeaking(at: .immediate)
+        let utterance = AVSpeechUtterance(string: Self.sample)
+        utterance.voice = DanishVoice.speechVoice(preferred: selection)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        synthesizer.speak(utterance)
     }
 }
 

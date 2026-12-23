@@ -458,7 +458,9 @@ class TranslationResultViewModel: ObservableObject {
         }
 
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: voiceCode)
+        utterance.voice = voiceCode == "da-DK"
+            ? AppSettings.shared.danishSpeechVoice
+            : AVSpeechSynthesisVoice(language: voiceCode)
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
 
         currentSpeakingText = text
