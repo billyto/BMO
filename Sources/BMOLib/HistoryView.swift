@@ -203,7 +203,9 @@ final class HistorySpeechModel: ObservableObject {
             synth.stopSpeaking(at: .immediate)
         }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: language == .danish ? "da-DK" : "en-US")
+        utterance.voice = language == .danish
+            ? AppSettings.shared.danishSpeechVoice
+            : AVSpeechSynthesisVoice(language: "en-US")
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
         speakingItemID = itemID
         synth.speak(utterance)

@@ -879,7 +879,7 @@ class TranslatorViewModel: ObservableObject {
         }
 
         let utterance = AVSpeechUtterance(string: translatedText)
-        utterance.voice = AVSpeechSynthesisVoice(language: "da-DK")
+        utterance.voice = AppSettings.shared.danishSpeechVoice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
 
         isSpeaking = true
@@ -897,7 +897,7 @@ class TranslatorViewModel: ObservableObject {
         }
 
         let utterance = AVSpeechUtterance(string: inputText)
-        utterance.voice = AVSpeechSynthesisVoice(language: "da-DK")
+        utterance.voice = AppSettings.shared.danishSpeechVoice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
 
         isSpeakingInput = true
