@@ -5,7 +5,7 @@ A lightweight macOS menu bar app for quick Danish ↔ English translations using
 ![macOS](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-1.13-green)
+![Version](https://img.shields.io/badge/version-1.14-green)
 
 ## Features
 
@@ -15,7 +15,7 @@ A lightweight macOS menu bar app for quick Danish ↔ English translations using
 - 🎨 Clean, modern SwiftUI interface
 - ⌨️ Keyboard shortcuts (⌘+Return to translate, ⌘+K to clear)
 - 🔄 Clickable language swap
-- 🔊 Text-to-speech for Danish pronunciation
+- 🔊 Text-to-speech for Danish pronunciation, using the best Danish voice installed (pick Sara, Magnus… in Settings → Pronunciation; download Enhanced voices in System Settings → Accessibility → Spoken Content)
 - 🎯 Proper macOS app bundle for easy installation
 - 🖱️ System-wide translation service - right-click any selected text and translate via Services menu
 - 📌 Pin the popover open during long sessions - stays open even if it loses focus
